@@ -112,7 +112,7 @@ const Login = () => {
     }
   }, [error]);
 
-  /* Firebase Login */
+  /* Login */
   const handleSubmit = async (e) => {
     e.preventDefault();
 

@@ -671,7 +671,7 @@ const Clients = () => {
 
             {loading ? (
               <div className="empty-state">
-                <p>Loading clients from Firebase...</p>
+                <p>Loading clients...</p>
               </div>
             ) : databaseError ? (
               <div className="empty-state">

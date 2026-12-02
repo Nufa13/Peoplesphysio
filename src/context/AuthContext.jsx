@@ -1,141 +1,51 @@
-
-import React, {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useCallback
-} from 'react';
-
-import {
-  signInWithEmailAndPassword,
-  onAuthStateChanged,
-  signOut
-} from 'firebase/auth';
-
-import { auth } from '../firebase';
+﻿import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const AuthContext = createContext(null);
 
-// Only these two Firebase accounts are authorized.
-const ADMIN_USERS = {
-  'Zx3vdz4QrnaJ72lldPEM7596RpC2': {
-    username: 'admin',
-    name: 'Admin 1',
-    role: 'Administrator'
-  },
-  'pkyxymzH8jRdYmpITtS5JfqKKzI2': {
-    username: 'physio1',
-    name: 'Admin 2',
-    role: 'Administrator'
-  }
-};
-
-// Map usernames to the two Firebase Authentication emails.
-// Replace these placeholders with the exact emails used
-// when you created the Firebase users.
-const USER_EMAILS = {
-  admin: 'nihara0820@gmail.com',
-  physio1: 'mohammrdsaathir@gmail.com'
-};
+// ── Credentials (change these to your preferred login) ──────────────────
+const USERS = [
+  { username: 'admin',    password: 'physio@2025', name: 'Admin',          role: 'Administrator' },
+  { username: 'physio1',  password: 'physio@2025', name: 'Dr. Amali W.',   role: 'Physiotherapist' },
+  { username: 'physio2',  password: 'physio@2025', name: 'Dr. Kasun R.',   role: 'Physiotherapist' },
+];
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    // Restore session from localStorage
+    try {
+      const saved = localStorage.getItem('pp_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch { return null; }
+  });
   const [error, setError] = useState('');
-  const [authReady, setAuthReady] = useState(false);
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (!firebaseUser) {
-        setUser(null);
-        setAuthReady(true);
-        return;
-      }
-
-      const admin = ADMIN_USERS[firebaseUser.uid];
-
-      if (!admin) {
-        await signOut(auth);
-        setUser(null);
-        setAuthReady(true);
-        return;
-      }
-
-      setUser({
-        uid: firebaseUser.uid,
-        ...admin,
-        email: firebaseUser.email
-      });
-
-      setAuthReady(true);
-    });
-
-    return unsubscribe;
-  }, []);
-
-  const login = useCallback(async (username, password) => {
-    setError('');
-
-    const cleanUsername = username.trim().toLowerCase();
-    const email = USER_EMAILS[cleanUsername];
-
-    if (!email || !password) {
+  const login = (username, password) => {
+    const found = USERS.find(
+      u => u.username === username.trim() && u.password === password
+    );
+    if (found) {
+      const { password: _, ...safeUser } = found;
+      setUser(safeUser);
+      localStorage.setItem('pp_user', JSON.stringify(safeUser));
+      setError('');
+      return true;
+    } else {
       setError('Invalid username or password.');
       return false;
     }
+  };
 
-    try {
-      const result = await signInWithEmailAndPassword(
-        auth,
-        email,
-        password
-      );
-
-      if (!ADMIN_USERS[result.user.uid]) {
-        await signOut(auth);
-        setError('You are not authorized to access this system.');
-        return false;
-      }
-
-      return true;
-    } catch (err) {
-      console.error('Login error:', err.code, err.message);
-
-      setError(
-        err.code === 'auth/too-many-requests'
-          ? 'Too many attempts. Please try again later.'
-          : 'Invalid username or password.'
-      );
-
-      return false;
-    }
-  }, []);
-
-  const logout = useCallback(async () => {
-    try {
-      await signOut(auth);
-      setUser(null);
-      setError('');
-    } catch (err) {
-      console.error('Logout error:', err);
-      setError('Unable to logout. Please try again.');
-    }
-  }, []);
+  const logout = () => {
+    setUser(null);
+    localStorage.removeItem('pp_user');
+  };
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        login,
-        logout,
-        error,
-        setError,
-        authReady
-      }}
-    >
+    <AuthContext.Provider value={{ user, login, logout, error, setError }}>
       {children}
     </AuthContext.Provider>
   );
 };
 
 export const useAuth = () => useContext(AuthContext);
+
